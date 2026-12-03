@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<link rel="manifest" href="manifest.json">
+<title>Trading Scanner</title>
+<style>
+  body { font-family: system-ui, sans-serif; background:#0b1220; color:#e6edf7; margin:0; padding:16px; }
+  .wrap { max-width:560px; margin:0 auto; }
+  h1 { font-size:20px; }
+  select, button { font-size:16px; padding:12px; border-radius:10px; border:0; width:100%; margin-top:8px; }
+  button { background:#2f7bff; color:#fff; font-weight:600; }
+  .card { background:#141d30; border-radius:14px; padding:16px; margin-top:16px; }
+  .long { color:#2ecc71; } .short { color:#ff5c5c; }
+  .row { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #22304d; }
+  .small { font-size:13px; color:#9fb0cc; margin-top:12px; line-height:1.4; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Trading Scanner</h1>
+  <select id="symbol"></select>
+  <button onclick="analyze()">Analyser</button>
+  <div id="result"></div>
+  <p class="small" id="disclaimer"></p>
+</div>
+<script>
+const API = "https://TON-API.onrender.com"; // à remplacer par l'adresse de ton API Render
+
+async function init() {
+  const r = await fetch(API + "/symbols");
+  const symbols = await r.json();
+  const sel = document.getElementById("symbol");
+  for (const s of Object.keys(symbols)) {
+    const o = document.createElement("option");
+    o.value = s; o.textContent = s + " (" + symbols[s] + ")";
+    sel.appendChild(o);
+  }
+}
+
+async function analyze() {
+  const s = document.getElementById("symbol").value;
+  const out = document.getElementById("result");
+  out.innerHTML = '<div class="card">Analyse en cours...</div>';
+  try {
+    const r = await fetch(API + "/analyze/" + encodeURIComponent(s));
+    const d = await r.json();
+    document.getElementById("disclaimer").textContent = d.disclaimer || "";
+    if (!d.plan) { out.innerHTML = '<div class="card">Aucun signal clair pour ' + s + ' pour le moment.</div>'; return; }
+    const p = d.plan;
+    out.innerHTML = '<div class="card">' +
+      '<h2 class="' + p.direction + '">' + p.direction.toUpperCase() + ' ' + s + '</h2>' +
+      row("Confiance", p.confidence + " / 100") +
+      row("Entrée", p.entry.toFixed(5)) +
+      row("Stop loss", p.stop_loss.toFixed(5)) +
+      row("Take profit", p.take_profit.toFixed(5)) +
+      row("Risque / rendement", "1 : " + p.risk_reward) +
+      row("Risque (% du prix)", p.risk_percent + " %") +
+      '<p class="small">' + p.explanation + '</p></div>';
+  } catch (e) {
+    out.innerHTML = '<div class="card">Erreur : impossible de joindre le serveur.</div>';
+  }
+}
+
+function row(a, b) { return '<div class="row"><span>' + a + '</span><b>' + b + '</b></div>'; }
+init();
+</script>
+</body>
+</html>
