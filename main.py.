@@ -1,0 +1,48 @@
+import os
+from dataclasses import asdict
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+
+from engine import MARKETS, analyze_symbol, scan_market
+
+app = FastAPI(title="Trading Scanner")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["GET"],
+    allow_headers=["*"],
+)
+
+TWELVE_KEY = os.environ.get("TWELVE_KEY", "")
+DISCLAIMER = ("Idées d'analyse uniquement, pas un conseil financier. "
+              "Le trading comporte un risque de perte en capital.")
+
+
+@app.get("/")
+def home():
+    return {"status": "ok"}
+
+
+@app.get("/symbols")
+def symbols():
+    return MARKETS
+
+
+@app.get("/analyze/{symbol:path}")
+def analyze(symbol: str):
+    if symbol not in MARKETS:
+        raise HTTPException(404, "Symbole inconnu")
+    try:
+        plan = analyze_symbol(symbol, TWELVE_KEY)
+    except Exception as e:
+        raise HTTPException(502, f"Erreur de données : {e}")
+    return {"symbol": symbol, "plan": asdict(plan) if plan else None,
+            "disclaimer": DISCLAIMER}
+
+
+@app.get("/scan")
+def scan():
+    plans = scan_market(list(MARKETS), TWELVE_KEY)
+    return {"plans": {s: asdict(p) for s, p in plans.items()},
+            "disclaimer": DISCLAIMER}
